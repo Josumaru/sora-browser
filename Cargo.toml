@@ -41,6 +41,7 @@ wgpu = "31.0"
 sora-common = { path = "crates/sora-common", version = "0.1.0" }
 sora-browser = { path = "crates/sora-browser", version = "0.1.0" }
 sora-dom = { path = "crates/sora-dom", version = "0.1.0" }
+sora-layout = { path = "crates/sora-layout", version = "0.1.0" }
 sora-net = { path = "crates/sora-net", version = "0.1.0" }
 sora-render = { path = "crates/sora-render", version = "0.1.0" }
 

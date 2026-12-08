@@ -37,7 +37,7 @@ pub struct Rect {
 pub struct LayoutTree {
     tree: TaffyTree<()>,
     root: NodeId,
-    ids: HashMap<usize, NodeId>,
+    rects: HashMap<usize, Rect>,
 }
 
 impl LayoutTree {
@@ -68,20 +68,16 @@ impl LayoutTree {
         )
         .map_err(|err| Error::Layout(err.to_string()))?;
 
-        Ok(Self { tree, root, ids })
+        let mut rects = HashMap::new();
+        collect_rects(document.root(), (0.0, 0.0), &tree, &ids, &mut rects);
+
+        Ok(Self { tree, root, rects })
     }
 
-    /// The laid-out rectangle of `node`, if it was laid out.
+    /// The absolute (document-relative) rectangle of `node`, if laid out.
     #[must_use]
     pub fn rect_of(&self, node: &Handle) -> Option<Rect> {
-        let id = *self.ids.get(&(Rc::as_ptr(node) as usize))?;
-        let layout = self.tree.layout(id).ok()?;
-        Some(Rect {
-            x: layout.location.x,
-            y: layout.location.y,
-            width: layout.size.width,
-            height: layout.size.height,
-        })
+        self.rects.get(&(Rc::as_ptr(node) as usize)).copied()
     }
 
     /// The size of the laid-out root, in pixels.
@@ -90,6 +86,39 @@ impl LayoutTree {
         self.tree
             .layout(self.root)
             .map_or((0.0, 0.0), |layout| (layout.size.width, layout.size.height))
+    }
+}
+
+/// Walks the DOM accumulating taffy's parent-relative locations into absolute
+/// document coordinates.
+fn collect_rects(
+    node: &Handle,
+    origin: (f32, f32),
+    tree: &TaffyTree<()>,
+    ids: &HashMap<usize, NodeId>,
+    rects: &mut HashMap<usize, Rect>,
+) {
+    let Some(id) = ids.get(&(Rc::as_ptr(node) as usize)).copied() else {
+        return;
+    };
+    let Ok(layout) = tree.layout(id) else {
+        return;
+    };
+
+    let x = origin.0 + layout.location.x;
+    let y = origin.1 + layout.location.y;
+    rects.insert(
+        Rc::as_ptr(node) as usize,
+        Rect {
+            x,
+            y,
+            width: layout.size.width,
+            height: layout.size.height,
+        },
+    );
+
+    for child in node.children.borrow().iter() {
+        collect_rects(child, (x, y), tree, ids, rects);
     }
 }
 

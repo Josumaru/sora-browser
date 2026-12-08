@@ -2509,6 +2509,10 @@ dependencies = [
 [[package]]
 name = "sora-paint"
 version = "0.1.0"
+dependencies = [
+ "sora-dom",
+ "sora-layout",
+]
 
 [[package]]
 name = "sora-render"

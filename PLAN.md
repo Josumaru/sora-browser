@@ -433,9 +433,10 @@ pub trait Fetcher: Send + Sync {
 - [x] `sora-layout`: styled DOM → `taffy` 0.16 box tree (block + flex, size,
       margin, padding, `display:none`), with `LayoutTree::rect_of`.
 - [ ] Text layout via `parley` 0.14 (measure text nodes).
-- [ ] `sora-paint`: build a `vello` scene (rects, paths via `lyon`, glyphs).
-- [ ] `sora-render`: `wgpu` + `vello` target; draw to winit surface.
-- **Exit:** render a styled static page with correct text (box layout done).
+- [x] `sora-paint`: display-list scene (background `Rect` items) from DOM +
+      styles + layout; `build_scene`, `Scene`, `Item`, `Color`.
+- [ ] `sora-render`: submit the scene to `vello`/`wgpu` and draw to the window.
+- **Exit:** render a styled static page with correct text (box layout + scene done).
 
 ### Phase 4 — JavaScript (weeks 8–13)
 - [ ] Embed `boa_engine` 0.22; expose `window`/`document`.

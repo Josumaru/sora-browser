@@ -8,6 +8,8 @@ authors.workspace = true
 repository.workspace = true
 
 [dependencies]
+sora-dom = { workspace = true }
+sora-layout = { workspace = true }
 
 [lints]
 workspace = true
