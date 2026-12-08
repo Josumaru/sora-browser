@@ -33,6 +33,7 @@ html5ever = "0.40"
 taffy = "0.16"
 
 # Rendering (Phase 0)
+bytemuck = { version = "1", features = ["derive"] }
 pollster = "1"
 winit = "0.30"
 wgpu = "31.0"
@@ -43,6 +44,7 @@ sora-browser = { path = "crates/sora-browser", version = "0.1.0" }
 sora-dom = { path = "crates/sora-dom", version = "0.1.0" }
 sora-layout = { path = "crates/sora-layout", version = "0.1.0" }
 sora-net = { path = "crates/sora-net", version = "0.1.0" }
+sora-paint = { path = "crates/sora-paint", version = "0.1.0" }
 sora-render = { path = "crates/sora-render", version = "0.1.0" }
 
 # --- Planned pins (uncomment and move up when the phase wires them in) ------

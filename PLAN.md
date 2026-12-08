@@ -435,8 +435,10 @@ pub trait Fetcher: Send + Sync {
 - [ ] Text layout via `parley` 0.14 (measure text nodes).
 - [x] `sora-paint`: display-list scene (background `Rect` items) from DOM +
       styles + layout; `build_scene`, `Scene`, `Item`, `Color`.
-- [ ] `sora-render`: submit the scene to `vello`/`wgpu` and draw to the window.
-- **Exit:** render a styled static page with correct text (box layout + scene done).
+- [x] `sora-render`: draw the scene (rectangles) via a minimal wgpu pipeline; the
+      app parses the fetched page and paints it (see ADR 0005).
+- **Exit:** render a styled static page with correct text (boxes render; text
+      and `vello` pending).
 
 ### Phase 4 — JavaScript (weeks 8–13)
 - [ ] Embed `boa_engine` 0.22; expose `window`/`document`.

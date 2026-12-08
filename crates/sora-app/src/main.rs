@@ -8,7 +8,10 @@
 use std::sync::Arc;
 
 use sora_browser::Browser;
+use sora_dom::Document;
+use sora_layout::{LayoutTree, Viewport};
 use sora_net::{Fetcher, HttpFetcher, Request};
+use sora_paint::{Scene, build_scene_with_canvas};
 use sora_render::Renderer;
 use winit::application::ApplicationHandler;
 use winit::dpi::LogicalSize;
@@ -24,7 +27,7 @@ const DEFAULT_URL: &str = "https://example.com/";
 struct FetchSummary {
     url: String,
     status: u16,
-    bytes: usize,
+    body: String,
 }
 
 /// Events delivered from background workers to the UI thread.
@@ -39,6 +42,7 @@ struct SoraApp {
     initial_url: String,
     window: Option<Arc<Window>>,
     renderer: Option<Renderer>,
+    document: Option<Document>,
 }
 
 impl SoraApp {
@@ -48,6 +52,19 @@ impl SoraApp {
             let result = fetch_summary(&url);
             let _ = proxy.send_event(UserEvent::Fetched(result));
         });
+    }
+
+    fn current_scene(&self) -> Scene {
+        let (Some(window), Some(document)) = (self.window.as_ref(), self.document.as_ref()) else {
+            return Scene::default();
+        };
+        match LayoutTree::new(document, viewport_of(window)) {
+            Ok(layout) => build_scene_with_canvas(document, &layout),
+            Err(err) => {
+                tracing::error!(%err, "layout failed");
+                Scene::default()
+            }
+        }
     }
 }
 
@@ -89,14 +106,13 @@ impl ApplicationHandler<UserEvent> for SoraApp {
                 tracing::info!(
                     url = %summary.url,
                     status = summary.status,
-                    bytes = summary.bytes,
+                    bytes = summary.body.len(),
                     "fetch complete"
                 );
+                let document = sora_dom::parse(&summary.body);
+                self.document = Some(document);
                 if let Some(window) = &self.window {
-                    window.set_title(&format!(
-                        "Sora — HTTP {} — {} ({} bytes)",
-                        summary.status, summary.url, summary.bytes
-                    ));
+                    window.set_title(&format!("Sora — HTTP {} — {}", summary.status, summary.url));
                 }
             }
             UserEvent::Fetched(Err(err)) => {
@@ -122,8 +138,9 @@ impl ApplicationHandler<UserEvent> for SoraApp {
                 }
             }
             WindowEvent::RedrawRequested => {
+                let scene = self.current_scene();
                 if let Some(renderer) = self.renderer.as_mut()
-                    && let Err(err) = renderer.render()
+                    && let Err(err) = renderer.render(&scene)
                 {
                     tracing::error!(%err, "render failed");
                 }
@@ -139,6 +156,17 @@ impl ApplicationHandler<UserEvent> for SoraApp {
     }
 }
 
+/// The window's CSS-pixel viewport (physical size divided by the DPI scale).
+#[allow(clippy::cast_possible_truncation, clippy::cast_precision_loss)]
+fn viewport_of(window: &Window) -> Viewport {
+    let size = window.inner_size();
+    let scale = window.scale_factor() as f32;
+    Viewport {
+        width: size.width as f32 / scale,
+        height: size.height as f32 / scale,
+    }
+}
+
 /// Fetches `raw` and returns a summary, mapping every failure to a message.
 fn fetch_summary(raw: &str) -> Result<FetchSummary, String> {
     let url = url::Url::parse(raw).map_err(|err| err.to_string())?;
@@ -149,7 +177,7 @@ fn fetch_summary(raw: &str) -> Result<FetchSummary, String> {
     Ok(FetchSummary {
         url: response.url.to_string(),
         status: response.status,
-        bytes: response.body.len(),
+        body: response.text_lossy(),
     })
 }
 
@@ -165,7 +193,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             Ok(summary) => {
                 println!(
                     "HTTP {} — {} ({} bytes)",
-                    summary.status, summary.url, summary.bytes
+                    summary.status,
+                    summary.url,
+                    summary.body.len()
                 );
                 Ok(())
             }
@@ -201,6 +231,7 @@ fn run_gui(initial_url: String) -> Result<(), Box<dyn std::error::Error>> {
         initial_url,
         window: None,
         renderer: None,
+        document: None,
     };
 
     event_loop.run_app(&mut app)?;

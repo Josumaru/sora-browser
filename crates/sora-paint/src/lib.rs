@@ -131,6 +131,31 @@ pub fn build_scene(document: &Document, layout: &LayoutTree) -> Scene {
     scene
 }
 
+/// Like [`build_scene`], but first paints an opaque white canvas covering the
+/// viewport (the browser's default page background).
+#[must_use]
+pub fn build_scene_with_canvas(document: &Document, layout: &LayoutTree) -> Scene {
+    let mut scene = Scene::default();
+    let (width, height) = layout.root_size();
+    if width > 0.0 && height > 0.0 {
+        scene.push(Item::Rect {
+            x: 0.0,
+            y: 0.0,
+            width,
+            height,
+            color: Color {
+                r: 1.0,
+                g: 1.0,
+                b: 1.0,
+                a: 1.0,
+            },
+        });
+    }
+    let styles = document.compute_styles();
+    paint_node(document.root(), &styles, layout, &mut scene);
+    scene
+}
+
 fn paint_node(node: &Handle, styles: &StyledDocument, layout: &LayoutTree, scene: &mut Scene) {
     if node.is_element() {
         paint_background(node, styles, layout, scene);

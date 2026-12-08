@@ -9,6 +9,8 @@ repository.workspace = true
 
 [dependencies]
 sora-common = { workspace = true }
+sora-paint = { workspace = true }
+bytemuck = { workspace = true }
 tracing = { workspace = true }
 wgpu = { workspace = true }
 winit = { workspace = true }
