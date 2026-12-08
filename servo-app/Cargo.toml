@@ -1,0 +1,13 @@
+[package]
+name = "servo-app"
+version = "0.1.0"
+edition = "2024"
+publish = false
+description = "Sora browser shell embedding the Servo engine."
+
+[dependencies]
+servo = "0.8"
+winit = "0.30"
+url = "2"
+tracing = "0.1"
+rustls = { version = "0.23", default-features = false, features = ["aws_lc_rs"] }
