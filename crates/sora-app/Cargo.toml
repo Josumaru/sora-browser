@@ -14,7 +14,12 @@ path = "src/main.rs"
 [dependencies]
 sora-common = { workspace = true }
 sora-browser = { workspace = true }
+sora-net = { workspace = true }
+sora-render = { workspace = true }
+pollster = { workspace = true }
 tracing = { workspace = true }
+url = { workspace = true }
+winit = { workspace = true }
 
 [lints]
 workspace = true

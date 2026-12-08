@@ -9,6 +9,7 @@ repository.workspace = true
 
 [dependencies]
 sora-common = { workspace = true }
+reqwest = { workspace = true }
 url = { workspace = true }
 
 [lints]

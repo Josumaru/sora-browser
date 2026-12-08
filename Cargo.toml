@@ -23,9 +23,19 @@ tracing = "0.1"
 tracing-subscriber = { version = "0.3", features = ["env-filter"] }
 url = "2.5"
 
+# Networking (Phase 1)
+reqwest = { version = "0.13", features = ["blocking"] }
+
+# Rendering (Phase 0)
+pollster = "1"
+winit = "0.30"
+wgpu = "31.0"
+
 # Internal path deps currently depended on. Add a line only when a crate needs it.
 sora-common = { path = "crates/sora-common", version = "0.1.0" }
 sora-browser = { path = "crates/sora-browser", version = "0.1.0" }
+sora-net = { path = "crates/sora-net", version = "0.1.0" }
+sora-render = { path = "crates/sora-render", version = "0.1.0" }
 
 # --- Planned pins (uncomment and move up when the phase wires them in) ------
 # Web plumbing
@@ -36,14 +46,11 @@ sora-browser = { path = "crates/sora-browser", version = "0.1.0" }
 # taffy = "0.16"
 # parley = "0.14"
 # boa_engine = "0.22"
-# reqwest = "0.13"
 # rustls = "0.23"
 # tokio = "1.54"
 # rusqlite = "0.43"
 # image = "0.25"
 # Rendering
-# winit = "0.30"
-# wgpu = "31.0"
 # vello = "0.12"
 # peniko = "0.6"
 # lyon = "1.0"

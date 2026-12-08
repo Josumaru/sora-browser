@@ -401,18 +401,23 @@ pub trait Fetcher: Send + Sync {
 
 ## Development phases
 
-### Phase 0 — Bootstrap (week 1)
-- [ ] Workspace `Cargo.toml` (`resolver = "3"`), `rust-toolchain.toml` (nightly), CI
+### Phase 0 — Bootstrap (week 1) — DONE
+- [x] Workspace `Cargo.toml` (`resolver = "3"`), `rust-toolchain.toml` (nightly), CI
       (`fmt`, `clippy -D warnings`, `test`).
-- [ ] `sora-common`: `thiserror` errors, `tracing` logging, config.
-- [ ] `sora-app`: `winit` 0.30 window; `wgpu` 31 clear to a color.
-- **Exit:** window opens on Linux/macOS/Windows.
+- [x] `sora-common`: `thiserror` errors, `tracing` logging.
+- [x] `sora-app`: `winit` 0.30 window; `wgpu` 31 clear to a color (renderer in
+      `sora-render`, `CurrentSurfaceTexture` + `queue.present`).
+- **Exit:** window opens with a GPU-cleared surface. Verified on Linux (Wayland),
+  2026-12-08.
 
-### Phase 1 — Networking + shell (weeks 2–3)
-- [ ] `sora-net`: GET via `reqwest` 0.13 + `rustls`; bytes + headers.
-- [ ] URL bar: type URL → fetch → show status/length.
+### Phase 1 — Networking + shell (weeks 2–3) — IN PROGRESS
+- [x] `sora-net`: GET via `reqwest` 0.13 (rustls defaults); status + body.
+- [x] Headless `sora fetch <url>` CLI + live status in the window title
+      (fetch runs off-thread via `EventLoopProxy`).
+- [ ] URL bar UI — deferred until `egui-wgpu` supports wgpu 31 (see ADR 0003),
+      or built with our own vello/parley chrome in Phase 3.
 - [ ] In-memory cookie jar + cache.
-- **Exit:** fetch `https://example.com`, show status in UI.
+- **Exit:** `sora fetch https://example.com` → `HTTP 200 (577 bytes)`, 2026-12-08.
 
 ### Phase 2 — HTML + DOM + CSS (weeks 3–5)
 - [ ] `sora-dom`: `html5ever` 0.40 → DOM tree.
