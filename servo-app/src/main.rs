@@ -7,9 +7,12 @@
 
 use std::cell::RefCell;
 use std::error::Error;
+use std::path::PathBuf;
 use std::rc::Rc;
 
-use servo::{Servo, ServoBuilder, WebView, WebViewBuilder, WindowRenderingContext};
+use servo::{
+    RenderingContext, Servo, ServoBuilder, WebView, WebViewBuilder, WindowRenderingContext,
+};
 use url::Url;
 use winit::application::ApplicationHandler;
 use winit::event::WindowEvent;
@@ -17,8 +20,14 @@ use winit::event_loop::{ActiveEventLoop, EventLoop};
 use winit::raw_window_handle::{HasDisplayHandle, HasWindowHandle};
 use winit::window::{Window, WindowId};
 
-/// Default page; replace with the new-tab WebUI path once wired.
-const START_URL: &str = "https://example.com/";
+/// The browser's new-tab WebUI, shipped in the repo.
+const NEW_TAB_PAGE: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../assets/newtab/index.html");
+
+/// Resolves the local new-tab page to a `file://` URL.
+fn start_url() -> Url {
+    let path = std::fs::canonicalize(NEW_TAB_PAGE).unwrap_or_else(|_| PathBuf::from(NEW_TAB_PAGE));
+    Url::from_file_path(path).unwrap_or_else(|()| Url::parse("about:blank").expect("valid URL"))
+}
 
 #[derive(Debug)]
 struct WakerEvent;
@@ -69,7 +78,7 @@ impl ApplicationHandler<WakerEvent> for App {
             webview: RefCell::new(None),
         });
 
-        let url = Url::parse(START_URL).expect("valid start URL");
+        let url = start_url();
         let webview = WebViewBuilder::new(&state.servo, state.rendering_context.clone())
             .url(url)
             .delegate(state.clone())
