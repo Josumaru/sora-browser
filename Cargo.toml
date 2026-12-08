@@ -1,0 +1,68 @@
+[workspace]
+members = ["crates/*", "xtask"]
+exclude = ["fuzz"]
+resolver = "3"
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+license = "Apache-2.0 OR MIT"
+authors = ["Sora contributors"]
+repository = "https://github.com/example/sora"
+
+# ---------------------------------------------------------------------------
+# Single source of truth for dependency versions + features.
+# Crates inherit with `{ workspace = true }`. Cargo warns on *unused* entries,
+# so only list what a member actually pulls in; planned pins live in the
+# commented block below and get promoted as each phase wires them in.
+# ---------------------------------------------------------------------------
+[workspace.dependencies]
+# Kernel (in use now)
+thiserror = "2"
+tracing = "0.1"
+tracing-subscriber = { version = "0.3", features = ["env-filter"] }
+url = "2.5"
+
+# Internal path deps currently depended on. Add a line only when a crate needs it.
+sora-common = { path = "crates/sora-common", version = "0.1.0" }
+sora-browser = { path = "crates/sora-browser", version = "0.1.0" }
+
+# --- Planned pins (uncomment and move up when the phase wires them in) ------
+# Web plumbing
+# html5ever = "0.40"
+# cssparser = "0.38"
+# selectors = "0.43"
+# stylo = "0.25"
+# taffy = "0.16"
+# parley = "0.14"
+# boa_engine = "0.22"
+# reqwest = "0.13"
+# rustls = "0.23"
+# tokio = "1.54"
+# rusqlite = "0.43"
+# image = "0.25"
+# Rendering
+# winit = "0.30"
+# wgpu = "31.0"
+# vello = "0.12"
+# peniko = "0.6"
+# lyon = "1.0"
+# Internal (add when depended on)
+# sora-net = { path = "crates/sora-net", version = "0.1.0" }
+# sora-dom = { path = "crates/sora-dom", version = "0.1.0" }
+# sora-layout = { path = "crates/sora-layout", version = "0.1.0" }
+# sora-paint = { path = "crates/sora-paint", version = "0.1.0" }
+# sora-render = { path = "crates/sora-render", version = "0.1.0" }
+# sora-js = { path = "crates/sora-js", version = "0.1.0" }
+# sora-storage = { path = "crates/sora-storage", version = "0.1.0" }
+
+[workspace.lints.rust]
+missing_docs = "warn"
+rust_2018_idioms = "warn"
+unused_qualifications = "warn"
+# `unsafe_code` is handled per-crate: every crate except `sora-render` sets
+# `#![forbid(unsafe_code)]`.
+
+[workspace.lints.clippy]
+all = "warn"
+pedantic = "warn"

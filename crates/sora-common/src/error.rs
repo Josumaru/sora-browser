@@ -1,0 +1,23 @@
+//! The shared error type used across Sora crates.
+
+use thiserror::Error;
+
+/// The shared result alias.
+pub type Result<T, E = Error> = core::result::Result<T, E>;
+
+/// The top-level error for Sora operations.
+#[derive(Debug, Error)]
+#[non_exhaustive]
+pub enum Error {
+    /// A network operation failed.
+    #[error("network error: {0}")]
+    Network(String),
+
+    /// A document could not be parsed.
+    #[error("parse error: {0}")]
+    Parse(String),
+
+    /// An operation is not yet implemented.
+    #[error("not implemented: {0}")]
+    Unimplemented(&'static str),
+}

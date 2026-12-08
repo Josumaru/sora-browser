@@ -1,0 +1,20 @@
+[package]
+name = "sora-app"
+description = "The Sora browser executable."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+
+[[bin]]
+name = "sora"
+path = "src/main.rs"
+
+[dependencies]
+sora-common = { workspace = true }
+sora-browser = { workspace = true }
+tracing = { workspace = true }
+
+[lints]
+workspace = true

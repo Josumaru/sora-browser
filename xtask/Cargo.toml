@@ -1,0 +1,16 @@
+[package]
+name = "xtask"
+description = "Developer automation for the Sora workspace."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+publish = false
+
+[[bin]]
+name = "xtask"
+path = "src/main.rs"
+
+[lints]
+workspace = true
