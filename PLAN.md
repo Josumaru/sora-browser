@@ -427,12 +427,15 @@ pub trait Fetcher: Send + Sync {
       `stylo` remains future work.
 - **Exit:** load a page and dump the styled DOM. Verified 2026-12-08.
 
-### Phase 3 — Layout + paint (weeks 5–8) ← accelerated by taffy + vello
-- [ ] `sora-layout`: map styled DOM → `taffy` 0.16 box tree; `parley` 0.14 for text.
+### Phase 3 — Layout + paint (weeks 5–8) — IN PROGRESS
+- [x] `sora-dom`: structured computed styles (`ComputedStyle`, `StyledDocument`,
+      `Document::compute_styles`).
+- [x] `sora-layout`: styled DOM → `taffy` 0.16 box tree (block + flex, size,
+      margin, padding, `display:none`), with `LayoutTree::rect_of`.
+- [ ] Text layout via `parley` 0.14 (measure text nodes).
 - [ ] `sora-paint`: build a `vello` scene (rects, paths via `lyon`, glyphs).
 - [ ] `sora-render`: `wgpu` + `vello` target; draw to winit surface.
-- **Exit:** render a styled static page (headings, paragraphs, images, colors) with
-  correct text shaping and wrapping.
+- **Exit:** render a styled static page with correct text (box layout done).
 
 ### Phase 4 — JavaScript (weeks 8–13)
 - [ ] Embed `boa_engine` 0.22; expose `window`/`document`.

@@ -21,6 +21,10 @@ pub enum Error {
     #[error("gpu error: {0}")]
     Gpu(String),
 
+    /// A layout computation failed.
+    #[error("layout error: {0}")]
+    Layout(String),
+
     /// An operation is not yet implemented.
     #[error("not implemented: {0}")]
     Unimplemented(&'static str),

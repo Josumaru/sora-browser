@@ -5,7 +5,7 @@ mod css;
 mod dom;
 mod html;
 
-pub use dom::{Document, Handle, Node, NodeData};
+pub use dom::{ComputedStyle, Document, Handle, Node, NodeData, StyledDocument};
 pub use html::parse;
 /// The document quirks mode, re-exported for callers of [`Document::quirks_mode`].
 pub use html5ever::tree_builder::QuirksMode;

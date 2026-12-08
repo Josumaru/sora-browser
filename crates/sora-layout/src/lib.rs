@@ -1,4 +1,271 @@
 #![doc = include_str!("../README.md")]
 #![forbid(unsafe_code)]
 
-// Layout lands with Phase 3 (taffy + parley). Kept empty so the workspace compiles.
+use std::collections::HashMap;
+use std::rc::Rc;
+
+use sora_common::error::{Error, Result};
+use sora_dom::{ComputedStyle, Document, Handle, StyledDocument};
+use taffy::{
+    AvailableSpace, Dimension, Display, LengthPercentage, LengthPercentageAuto, NodeId,
+    Rect as TaffyRect, Size as TaffySize, Style, TaffyTree,
+};
+
+/// The available viewport for a layout pass, in CSS pixels.
+#[derive(Debug, Clone, Copy)]
+pub struct Viewport {
+    /// Width in pixels.
+    pub width: f32,
+    /// Height in pixels.
+    pub height: f32,
+}
+
+/// A laid-out rectangle, relative to the document origin.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Rect {
+    /// Left offset in pixels.
+    pub x: f32,
+    /// Top offset in pixels.
+    pub y: f32,
+    /// Width in pixels.
+    pub width: f32,
+    /// Height in pixels.
+    pub height: f32,
+}
+
+/// The result of laying out a document: a taffy tree plus node geometry.
+pub struct LayoutTree {
+    tree: TaffyTree<()>,
+    root: NodeId,
+    ids: HashMap<usize, NodeId>,
+}
+
+impl LayoutTree {
+    /// Lays out `document` within `viewport`.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`Error::Layout`] if taffy rejects a node or the layout pass.
+    pub fn new(document: &Document, viewport: Viewport) -> Result<Self> {
+        let styled = document.compute_styles();
+        let mut tree: TaffyTree<()> = TaffyTree::new();
+        let mut ids = HashMap::new();
+
+        let root = build(
+            &mut tree,
+            &styled,
+            document.root(),
+            viewport,
+            true,
+            &mut ids,
+        )?;
+        tree.compute_layout(
+            root,
+            TaffySize {
+                width: AvailableSpace::Definite(viewport.width),
+                height: AvailableSpace::Definite(viewport.height),
+            },
+        )
+        .map_err(|err| Error::Layout(err.to_string()))?;
+
+        Ok(Self { tree, root, ids })
+    }
+
+    /// The laid-out rectangle of `node`, if it was laid out.
+    #[must_use]
+    pub fn rect_of(&self, node: &Handle) -> Option<Rect> {
+        let id = *self.ids.get(&(Rc::as_ptr(node) as usize))?;
+        let layout = self.tree.layout(id).ok()?;
+        Some(Rect {
+            x: layout.location.x,
+            y: layout.location.y,
+            width: layout.size.width,
+            height: layout.size.height,
+        })
+    }
+
+    /// The size of the laid-out root, in pixels.
+    #[must_use]
+    pub fn root_size(&self) -> (f32, f32) {
+        self.tree
+            .layout(self.root)
+            .map_or((0.0, 0.0), |layout| (layout.size.width, layout.size.height))
+    }
+}
+
+fn build(
+    tree: &mut TaffyTree<()>,
+    styled: &StyledDocument,
+    node: &Handle,
+    viewport: Viewport,
+    is_root: bool,
+    ids: &mut HashMap<usize, NodeId>,
+) -> Result<NodeId> {
+    let mut style = element_style(styled, node);
+    if is_root {
+        style.size = TaffySize {
+            width: Dimension::length(viewport.width),
+            height: Dimension::length(viewport.height),
+        };
+    }
+
+    let mut children = Vec::new();
+    for child in node.children() {
+        if child.is_element() {
+            children.push(build(tree, styled, &child, viewport, false, ids)?);
+        }
+    }
+
+    let id = if children.is_empty() {
+        tree.new_leaf(style)
+    } else {
+        tree.new_with_children(style, &children)
+    }
+    .map_err(|err| Error::Layout(err.to_string()))?;
+
+    ids.insert(Rc::as_ptr(node) as usize, id);
+    Ok(id)
+}
+
+fn element_style(styled: &StyledDocument, node: &Handle) -> Style {
+    let mut style = Style {
+        display: Display::Block,
+        ..Default::default()
+    };
+
+    let Some(computed) = styled.style_of(node) else {
+        return style;
+    };
+
+    match computed.get("display") {
+        Some("flex") => style.display = Display::Flex,
+        Some("none") => style.display = Display::None,
+        _ => {}
+    }
+
+    if let Some(width) = computed.length("width") {
+        style.size.width = Dimension::length(width);
+    }
+    if let Some(height) = computed.length("height") {
+        style.size.height = Dimension::length(height);
+    }
+
+    apply_margin(computed, &mut style);
+    apply_padding(computed, &mut style);
+    style
+}
+
+fn apply_margin(computed: &ComputedStyle, style: &mut Style) {
+    if let Some(value) = computed.length("margin") {
+        style.margin = TaffyRect {
+            left: LengthPercentageAuto::length(value),
+            right: LengthPercentageAuto::length(value),
+            top: LengthPercentageAuto::length(value),
+            bottom: LengthPercentageAuto::length(value),
+        };
+    }
+    for (property, side) in [
+        ("margin-top", &mut style.margin.top),
+        ("margin-right", &mut style.margin.right),
+        ("margin-bottom", &mut style.margin.bottom),
+        ("margin-left", &mut style.margin.left),
+    ] {
+        if let Some(value) = computed.length(property) {
+            *side = LengthPercentageAuto::length(value);
+        }
+    }
+}
+
+fn apply_padding(computed: &ComputedStyle, style: &mut Style) {
+    if let Some(value) = computed.length("padding") {
+        style.padding = TaffyRect {
+            left: LengthPercentage::length(value),
+            right: LengthPercentage::length(value),
+            top: LengthPercentage::length(value),
+            bottom: LengthPercentage::length(value),
+        };
+    }
+    for (property, side) in [
+        ("padding-top", &mut style.padding.top),
+        ("padding-right", &mut style.padding.right),
+        ("padding-bottom", &mut style.padding.bottom),
+        ("padding-left", &mut style.padding.left),
+    ] {
+        if let Some(value) = computed.length(property) {
+            *side = LengthPercentage::length(value);
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use sora_dom::{Document, Handle, parse};
+
+    use super::{LayoutTree, Rect, Viewport};
+
+    fn find_by_id(node: &Handle, id: &str) -> Option<Handle> {
+        if node.attribute("id").as_deref() == Some(id) {
+            return Some(node.clone());
+        }
+        for child in node.children.borrow().iter() {
+            if let Some(found) = find_by_id(child, id) {
+                return Some(found);
+            }
+        }
+        None
+    }
+
+    fn layout(html: &str) -> (Document, LayoutTree) {
+        let doc = parse(html);
+        let tree = LayoutTree::new(
+            &doc,
+            Viewport {
+                width: 800.0,
+                height: 600.0,
+            },
+        )
+        .unwrap();
+        (doc, tree)
+    }
+
+    fn rect(doc: &Document, tree: &LayoutTree, id: &str) -> Rect {
+        let node = find_by_id(doc.root(), id).expect("element present");
+        tree.rect_of(&node).expect("laid out")
+    }
+
+    #[test]
+    fn blocks_stack_vertically_with_margins() {
+        let (doc, tree) = layout(
+            r#"<div id="a" style="width: 100px; height: 50px"></div>\
+               <div id="b" style="width: 50px; height: 20px; margin-top: 10px"></div>"#,
+        );
+        let a = rect(&doc, &tree, "a");
+        let b = rect(&doc, &tree, "b");
+        assert_eq!((a.x, a.y, a.width, a.height), (0.0, 0.0, 100.0, 50.0));
+        assert_eq!(b.y, 60.0, "b should sit below a plus its top margin");
+        assert_eq!((b.x, b.width, b.height), (0.0, 50.0, 20.0));
+    }
+
+    #[test]
+    fn flex_row_places_children_side_by_side() {
+        let (doc, tree) = layout(
+            r#"<div id="row" style="display: flex; width: 300px; height: 100px">\
+                 <div id="c1" style="width: 100px; height: 100px"></div>\
+                 <div id="c2" style="width: 50px; height: 100px"></div>\
+               </div>"#,
+        );
+        let row = rect(&doc, &tree, "row");
+        let c1 = rect(&doc, &tree, "c1");
+        let c2 = rect(&doc, &tree, "c2");
+        assert_eq!((row.width, row.height), (300.0, 100.0));
+        assert_eq!((c1.x, c1.width), (0.0, 100.0));
+        assert_eq!((c2.x, c2.width), (100.0, 50.0));
+    }
+
+    #[test]
+    fn display_none_is_not_laid_out() {
+        let (doc, tree) = layout(r#"<div id="gone" style="display: none; width: 10px"></div>"#);
+        let gone = rect(&doc, &tree, "gone");
+        assert_eq!((gone.width, gone.height), (0.0, 0.0));
+    }
+}

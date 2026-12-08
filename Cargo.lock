@@ -2491,6 +2491,11 @@ version = "0.1.0"
 [[package]]
 name = "sora-layout"
 version = "0.1.0"
+dependencies = [
+ "sora-common",
+ "sora-dom",
+ "taffy",
+]
 
 [[package]]
 name = "sora-net"
@@ -2637,6 +2642,18 @@ checksum = "8e1d1b10ced5ca923a1fcb8d03e96b8d3268065d724548c0211415ff6ac6bac4"
 dependencies = [
  "core-foundation-sys",
  "libc",
+]
+
+[[package]]
+name = "taffy"
+version = "0.16.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "0540afe6467b1fe9ac55f748212d517f3ae349e77c00aaafb3e57095576c2c8b"
+dependencies = [
+ "rustc-hash 2.1.4",
+ "serde",
+ "slotmap",
+ "smallvec",
 ]
 
 [[package]]

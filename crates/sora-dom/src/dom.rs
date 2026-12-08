@@ -3,6 +3,7 @@
 
 use std::borrow::Cow;
 use std::cell::{Cell, RefCell};
+use std::collections::{BTreeMap, HashMap};
 use std::fmt::{self, Write as _};
 use std::rc::{Rc, Weak};
 
@@ -160,6 +161,58 @@ fn collect_text(node: &Node, out: &mut String) {
     }
 }
 
+/// The cascaded CSS declarations for a single element.
+#[derive(Debug, Default, Clone)]
+pub struct ComputedStyle {
+    properties: BTreeMap<String, String>,
+}
+
+impl ComputedStyle {
+    /// The raw value of `property`, if it was set.
+    #[must_use]
+    pub fn get(&self, property: &str) -> Option<&str> {
+        self.properties.get(property).map(String::as_str)
+    }
+
+    /// A pixel length for `property` (`Npx` or a bare `N`), if present.
+    #[must_use]
+    pub fn length(&self, property: &str) -> Option<f32> {
+        parse_px(self.get(property)?)
+    }
+
+    /// Whether no declarations were applied.
+    #[must_use]
+    pub fn is_empty(&self) -> bool {
+        self.properties.is_empty()
+    }
+
+    /// Iterates `(property, value)` pairs in sorted order.
+    pub fn properties(&self) -> impl Iterator<Item = (&str, &str)> {
+        self.properties
+            .iter()
+            .map(|(name, value)| (name.as_str(), value.as_str()))
+    }
+}
+
+fn parse_px(value: &str) -> Option<f32> {
+    let value = value.trim();
+    let number = value.strip_suffix("px").unwrap_or(value).trim();
+    number.parse::<f32>().ok()
+}
+
+/// The computed styles for a whole document, keyed by node identity.
+pub struct StyledDocument {
+    styles: HashMap<usize, ComputedStyle>,
+}
+
+impl StyledDocument {
+    /// The computed style of `node`, if it is an element.
+    #[must_use]
+    pub fn style_of(&self, node: &Handle) -> Option<&ComputedStyle> {
+        self.styles.get(&(Rc::as_ptr(node) as usize))
+    }
+}
+
 /// The parsed document: the root node plus parser diagnostics.
 pub struct Document {
     pub(crate) root_node: Handle,
@@ -234,6 +287,26 @@ impl Document {
         dump_styled(&self.root_node, 0, &mut ancestors, &sheets, &mut out);
         out
     }
+
+    /// Computes styles for every element from `<style>` elements in the document.
+    #[must_use]
+    pub fn compute_styles(&self) -> StyledDocument {
+        self.compute_styles_with("")
+    }
+
+    /// Like [`Document::compute_styles`] but appends `extra_css` as a later sheet.
+    #[must_use]
+    pub fn compute_styles_with(&self, extra_css: &str) -> StyledDocument {
+        let mut css = String::new();
+        collect_style_text(&self.root_node, &mut css);
+        css.push_str(extra_css);
+
+        let sheets = [Stylesheet::parse(&css)];
+        let mut styles = HashMap::new();
+        let mut ancestors = Vec::new();
+        collect_styles(&self.root_node, &mut ancestors, &sheets, &mut styles);
+        StyledDocument { styles }
+    }
 }
 
 fn dump_node(node: &Handle, depth: usize, out: &mut String) {
@@ -282,6 +355,28 @@ fn collect_style_text(node: &Handle, out: &mut String) {
     }
     for child in node.children.borrow().iter() {
         collect_style_text(child, out);
+    }
+}
+
+/// Cascades styles for every element under `node`, recording them by identity.
+fn collect_styles(
+    node: &Handle,
+    ancestors: &mut Vec<Handle>,
+    sheets: &[Stylesheet],
+    styles: &mut HashMap<usize, ComputedStyle>,
+) {
+    if node.is_element() {
+        let properties = compute_style(node, ancestors, sheets);
+        styles.insert(Rc::as_ptr(node) as usize, ComputedStyle { properties });
+        ancestors.push(node.clone());
+        for child in node.children.borrow().iter() {
+            collect_styles(child, ancestors, sheets, styles);
+        }
+        ancestors.pop();
+    } else {
+        for child in node.children.borrow().iter() {
+            collect_styles(child, ancestors, sheets, styles);
+        }
     }
 }
 
