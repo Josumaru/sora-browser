@@ -5,8 +5,12 @@
 
 ## Vision
 
-A cross-platform, memory-safe web browser written in Rust. Not a Chromium/CEF
-wrapper — an engine of our own, assembled from the best current Rust components.
+A cross-platform, memory-safe web browser written in Rust. Content is rendered by
+the embedded **Servo** engine (fast path to real-site fidelity); our own
+DOM → layout → paint → wgpu pipeline remains behind the `Engine` trait as an
+experimental, dependency-light path. The browser chrome is an Arc-style new-tab
+**WebUI** (`assets/newtab/index.html`) rendered by Servo, so one engine draws the
+whole window.
 
 ## Toolchain & edition
 
@@ -30,6 +34,34 @@ Unstable features we allow behind `#![feature(...)]` in internal crates only
 (never in public APIs): `generic_const_exprs` (if needed for layout math),
 `impl_trait_in_assoc_type` for `Engine` futures, and `let_chains` where it
 clarifies DOM traversal.
+
+## Current status & how to run
+
+**Working today — Servo embedder (`servo-app/`):**
+
+- Embeds Servo 0.8 in a winit window (`WindowRenderingContext` + `WebView`).
+- Loads the Arc-style new-tab WebUI (`assets/newtab/index.html`).
+- Forwards mouse move/click, wheel scrolling and keyboard input to Servo, so
+  pages are interactive and the new-tab search box accepts typing.
+- Browser shortcuts: `Alt+Left/Right` back/forward, `Ctrl+R` reload,
+  `Ctrl+L` / `Alt+Home` return to the new-tab page.
+- New-tab search navigates (URL or Google); tiles/bookmarks are real links.
+
+`servo-app` is **excluded from the Cargo workspace** so the fast `fmt`/`clippy`/
+`test` hook is unaffected by Servo's heavy first build (SpiderMonkey/C++ + GL).
+Run it with `--manifest-path`:
+
+```sh
+cargo build --manifest-path servo-app/Cargo.toml   # first build: long, one-time
+cargo run   --manifest-path servo-app/Cargo.toml
+```
+
+The experimental own-engine shell still runs inside the workspace:
+
+```sh
+cargo run -p sora-app        # winit + wgpu, own DOM/CSS/layout/paint
+cargo run -p sora-app -- fetch https://example.com   # headless fetch
+```
 
 ## Scope strategy
 
@@ -61,8 +93,8 @@ Three viable routes in 2026. We define an `Engine` trait and keep it swappable.
 
 - **(A) Compose a modular engine ourselves** (experimental path — this is "building a
   browser"). Glue best-in-class crates behind our own DOM/session layer.
-- **(B) Reuse Servo** — `servo` crate `0.8.0` is now published and embeddable.
-  Swap it in behind `Engine` if we need real-site fidelity fast.
+- **(B) Reuse Servo** — `servo` crate `0.8.0` is published and embeddable, and is
+  now the **chosen content engine** via the workspace-excluded `servo-app`.
 - **(C) Use Blitz** — `blitz` `0.3.0-beta.6` (Dioxus) is a native HTML/CSS renderer
   already wiring **Stylo + Taffy + Vello**. Great reference; possible shortcut for
   layout+paint.
@@ -106,6 +138,7 @@ Start with **option 1**. Revisit `gpui` at Phase 6 if the chrome becomes elabora
 | Concern        | Crate / choice                      | Version  | Why (2026) |
 |----------------|-------------------------------------|----------|------------|
 | Windowing      | `winit`                             | `0.30.13` (stable; `0.31` in beta) | De-facto standard, edition 2024 |
+| Content engine | `servo`                             | `0.8.0` | Embedded engine for real sites (`servo-app`); own-engine path below is experimental |
 | GPU / surface  | `wgpu`                              | `31.0.1` | WebGPU; Vulkan/Metal/DX12/GL, portable |
 | 2D renderer    | `vello` (+ `peniko`)                | `0.12.1` / `0.6.1` | GPU compute vector renderer; replaces hand-rolled paint |
 | Chrome UI (opt)| `egui`/`egui-wgpu` (alt `gpui`)     | latest | Toolbar/tabs; egui is trivial over wgpu. `gpui` 0.2.2 only if you want Zed-style chrome |
@@ -449,6 +482,19 @@ pub trait Fetcher: Send + Sync {
 - **Exit:** render a styled static page with correct text (boxes render; text
       and `vello` pending).
 
+### Servo browser shell (`servo-app`) — IN PROGRESS
+- [x] Embed Servo 0.8 in a winit window (`WindowRenderingContext`, `WebView`),
+      workspace-excluded so CI stays fast.
+- [x] Arc-style new-tab WebUI (`assets/newtab/index.html`) rendered by Servo.
+- [x] Input forwarding: mouse move/click, wheel, keyboard (typing in the search box).
+- [x] Navigation shortcuts (`Alt+Left/Right`, `Ctrl+R`, `Ctrl+L`/`Alt+Home`).
+- [ ] Persistent address bar / tabs across navigations (Servo renders whole-window;
+      needs an offscreen content surface + native chrome compositing, or a
+      better multi-WebView story).
+- [ ] HiDPI scale factor, downloads, history/bookmarks persistence.
+- **Exit:** browse the open web (type a URL, follow links, scroll, go back) with a
+      persistent address bar.
+
 ### Phase 4 — JavaScript (weeks 8–13)
 - [ ] Embed `boa_engine` 0.22; expose `window`/`document`.
 - [ ] DOM bindings: `querySelector`, `getElementById`, `addEventListener`,
@@ -488,6 +534,10 @@ pub trait Fetcher: Send + Sync {
 | Vello is still 0.x | API churn | Pin minor; isolate behind `sora-paint` |
 | GPU portability | Blank window | `wgpu` backends + `lavapipe` software fallback |
 | Scope creep | Never ships | Strict phase exit criteria + L-level gating |
+| Servo first build is huge (SpiderMonkey/C++) | Slow onboarding | One-time; `servo-app` excluded from workspace so CI/hooks stay fast |
+| Servo paints whole-window (surfman/GL) | No persistent native chrome | Chrome-as-WebUI now; native address bar needs offscreen FBO compositing |
+| HiDPI / input coordinates | Mis-clicks on scaled displays | Scale cursor by `window.scale_factor()`; set webview hidpi scale |
+| Servo API churn (0.8) | Breakage on upgrade | Pin `servo` in `servo-app/Cargo.lock` |
 
 ## Conventions
 
@@ -499,12 +549,12 @@ pub trait Fetcher: Send + Sync {
 
 ## Milestones
 
-1. **M0** — Colored window (Phase 0).
-2. **M1** — URL bar fetches + shows bytes (Phase 1).
-3. **M2** — Static HTML+CSS page with correct text (Phase 3).
-4. **M3** — Interactive page with JS click handlers (Phase 4).
-5. **M4** — Small SPA end-to-end (Phase 5).
-6. **M5** — Daily-drivable for curated site list (Phase 6).
+1. **M0** — Colored window (Phase 0). ✅
+2. **M1** — URL bar fetches + shows bytes (Phase 1). ✅
+3. **M2** — Static HTML+CSS page with correct text (Phase 3). ✅ (native path)
+4. **M6** — Servo shell: open, search/navigate, click links, scroll, back. ✅
+5. **M7** — Persistent chrome (address bar + tabs) over Servo content. ⏳
+6. **M3–M5** — Interactive/SPA/product features on the native path. ⏳
 
 ## First three issues
 

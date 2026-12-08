@@ -6,13 +6,13 @@
 <title>Sora — New Tab</title>
 <style>
   :root {
-    --panel: rgba(18, 22, 30, 0.62);
+    --panel: rgba(18, 22, 30, 0.60);
     --panel-2: rgba(12, 15, 22, 0.66);
     --stroke: rgba(255, 255, 255, 0.10);
     --text: #e9edf3;
     --muted: #9aa4b2;
     --tile: rgba(255, 255, 255, 0.07);
-    --tile-hover: rgba(255, 255, 255, 0.13);
+    --tile-hover: rgba(255, 255, 255, 0.14);
   }
 
   * { box-sizing: border-box; }
@@ -28,7 +28,7 @@
   /* Out-of-focus alpine wallpaper, approximated with layered gradients. */
   .wallpaper {
     position: fixed;
-    inset: -10%;
+    inset: -12%;
     background:
       radial-gradient(60% 40% at 78% 12%, rgba(255,255,255,0.55), transparent 60%),
       radial-gradient(50% 40% at 20% 8%, rgba(173,196,222,0.75), transparent 65%),
@@ -36,33 +36,22 @@
     filter: blur(26px) saturate(1.05);
     z-index: 0;
   }
-
-  /* Soft mountains + water blobs to suggest the photo. */
-  .wallpaper::before,
-  .wallpaper::after {
-    content: "";
-    position: absolute;
-    border-radius: 50%;
-    filter: blur(40px);
+  .wallpaper::before, .wallpaper::after {
+    content: ""; position: absolute; border-radius: 50%; filter: blur(40px);
   }
   .wallpaper::before { left: 6%; top: 40%; width: 42%; height: 40%; background: #3c4f3a; opacity: .55; }
   .wallpaper::after  { left: 34%; bottom: 4%; width: 50%; height: 26%; background: #567b53; opacity: .5; }
 
-  /* Center a subtle vignette to darken the edges like the screenshot. */
   .vignette {
-    position: fixed;
-    inset: 0;
-    z-index: 1;
+    position: fixed; inset: 0; z-index: 1;
     background: radial-gradient(120% 90% at 50% 45%, transparent 55%, rgba(0,0,0,0.35) 100%);
   }
 
   .app {
-    position: absolute;
-    z-index: 2;
-    top: 50%; left: 50%;
-    transform: translate(-50%, -50%);
-    width: min(78vw, 1260px);
-    height: min(84vh, 900px);
+    position: absolute; z-index: 2;
+    top: 50%; left: 50%; transform: translate(-50%, -50%);
+    width: min(80vw, 1320px);
+    height: min(86vh, 920px);
     display: flex;
     background: var(--panel);
     border: 1px solid var(--stroke);
@@ -75,113 +64,77 @@
 
   /* ---------------- Sidebar ---------------- */
   .sidebar {
-    width: 210px;
-    flex: 0 0 210px;
+    width: 216px; flex: 0 0 216px;
     background: var(--panel-2);
     border-right: 1px solid var(--stroke);
     padding: 14px 12px;
-    display: flex;
-    flex-direction: column;
-    gap: 14px;
+    display: flex; flex-direction: column; gap: 14px;
+    overflow-y: auto;
   }
 
   .topbar { display: flex; align-items: center; gap: 8px; }
   .dots { display: flex; gap: 6px; }
   .dot { width: 11px; height: 11px; border-radius: 50%; }
-  .dot.red { background: #ff5f57; }
-  .dot.yellow { background: #febc2e; }
-  .dot.green { background: #28c840; }
-  .topbar .spacer { flex: 1; }
+  .dot.red { background: #ff5f57; } .dot.yellow { background: #febc2e; } .dot.green { background: #28c840; }
+  .spacer { flex: 1; }
 
   .icon {
-    width: 22px; height: 22px;
-    display: grid; place-items: center;
-    border-radius: 6px;
-    color: var(--muted);
+    width: 24px; height: 24px; display: grid; place-items: center;
+    border-radius: 6px; color: var(--muted); cursor: default;
   }
   .icon svg { width: 16px; height: 16px; }
   .navgroup { display: flex; gap: 2px; }
 
   .search {
     display: flex; align-items: center; gap: 8px;
-    height: 38px;
-    padding: 0 12px;
+    height: 40px; padding: 0 12px; margin: 0;
     border-radius: 999px;
     background: rgba(255, 255, 255, 0.08);
     border: 1px solid var(--stroke);
-    color: var(--muted);
-    font-size: 13px;
+    color: var(--text);
   }
-  .search svg { width: 15px; height: 15px; flex: 0 0 auto; }
+  .search svg { width: 15px; height: 15px; flex: 0 0 auto; color: var(--muted); }
+  .search input {
+    flex: 1; min-width: 0; border: 0; outline: 0; background: transparent;
+    color: var(--text); font-size: 13px;
+  }
+  .search input::placeholder { color: var(--muted); }
 
-  .grid {
-    display: grid;
-    grid-template-columns: repeat(3, 1fr);
-    gap: 10px;
-  }
+  .grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
   .tile {
-    aspect-ratio: 1 / 1;
-    border-radius: 12px;
-    background: var(--tile);
-    display: grid; place-items: center;
-    font-size: 18px;
-    border: 1px solid rgba(255,255,255,0.05);
+    aspect-ratio: 1 / 1; border-radius: 12px;
+    background: var(--tile); border: 1px solid rgba(255,255,255,0.05);
+    display: grid; place-items: center; font-size: 18px;
+    text-decoration: none; color: var(--text);
   }
   .tile:hover { background: var(--tile-hover); }
 
-  .section {
-    display: flex; align-items: center; gap: 8px;
-    color: var(--muted);
-    font-size: 12.5px;
-    margin-top: 4px;
-  }
+  .section { display: flex; align-items: center; gap: 8px; color: var(--muted); font-size: 12.5px; }
 
   .bookmarks { display: flex; flex-direction: column; gap: 2px; }
   .bm {
-    display: flex; align-items: center; gap: 10px;
-    height: 34px;
-    padding: 0 8px;
-    border-radius: 8px;
-    font-size: 13.5px;
-    color: var(--text);
+    display: flex; align-items: center; gap: 10px; height: 34px; padding: 0 8px;
+    border-radius: 8px; font-size: 13.5px; color: var(--text); text-decoration: none;
   }
   .bm:hover { background: var(--tile); }
-  .bm .chip {
-    width: 20px; height: 20px; border-radius: 6px;
-    display: grid; place-items: center;
-    font-size: 11px; color: #fff;
-  }
+  .bm .chip { width: 20px; height: 20px; border-radius: 6px; display: grid; place-items: center; font-size: 11px; color: #fff; }
   .bm .plus { color: var(--muted); font-size: 18px; width: 20px; text-align: center; }
 
-  .grow { flex: 1; }
-
   .bottombar { display: flex; align-items: center; gap: 12px; padding: 2px 4px; }
-  .avatar {
-    width: 22px; height: 22px; border-radius: 50%;
-    background: linear-gradient(135deg, #ffb347, #ff7a45);
-    border: 1px solid rgba(255,255,255,0.25);
-  }
+  .avatar { width: 22px; height: 22px; border-radius: 50%; background: linear-gradient(135deg, #ffb347, #ff7a45); border: 1px solid rgba(255,255,255,0.25); }
 
   /* ---------------- Content ---------------- */
   .content {
-    flex: 1;
-    margin: 12px 12px 12px 12px;
-    border-radius: 14px;
-    border: 1px solid var(--stroke);
+    flex: 1; margin: 12px; border-radius: 14px; border: 1px solid var(--stroke);
     background:
       radial-gradient(50% 60% at 30% 30%, rgba(120,150,190,0.45), transparent 70%),
       radial-gradient(45% 55% at 75% 65%, rgba(180,120,90,0.35), transparent 70%),
       linear-gradient(135deg, rgba(70,90,120,0.35), rgba(40,50,65,0.35));
     backdrop-filter: blur(20px);
     -webkit-backdrop-filter: blur(20px);
-    overflow: hidden;
-    position: relative;
+    overflow: hidden; position: relative;
   }
-  .content::after {
-    content: "";
-    position: absolute; inset: 0;
-    background: linear-gradient(180deg, rgba(255,255,255,0.04), transparent 30%);
-  }
+  .content::after { content: ""; position: absolute; inset: 0; background: linear-gradient(180deg, rgba(255,255,255,0.04), transparent 30%); }
 </style>
 </head>
 <body>
@@ -192,50 +145,45 @@
     <aside class="sidebar">
       <div class="topbar">
         <div class="dots">
-          <span class="dot red"></span>
-          <span class="dot yellow"></span>
-          <span class="dot green"></span>
+          <span class="dot red"></span><span class="dot yellow"></span><span class="dot green"></span>
         </div>
         <span class="spacer"></span>
         <span class="icon" title="Settings">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.9l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-2.9 1.2V21a2 2 0 1 1-4 0v-.1A1.7 1.7 0 0 0 7 19.4l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1A1.7 1.7 0 0 0 3 13.6H3a2 2 0 1 1 0-4h.1A1.7 1.7 0 0 0 4.6 7l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1A1.7 1.7 0 0 0 10 3.6V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 2.9 1.2l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0 1.2 2.9H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>
         </span>
         <span class="navgroup">
-          <span class="icon" title="Back">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M15 18l-6-6 6-6"/></svg>
-          </span>
-          <span class="icon" title="Forward">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 6l6 6-6 6"/></svg>
-          </span>
+          <a class="icon" title="Home" href="index.html">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 11l9-7 9 7"/><path d="M5 10v9h14v-9"/></svg>
+          </a>
           <span class="icon" title="Reload">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 11a8 8 0 1 0-2 5"/><path d="M20 5v6h-6"/></svg>
           </span>
         </span>
       </div>
 
-      <div class="search">
+      <form class="search" id="search" autocomplete="off">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3-3"/></svg>
-        <span>Search with Google or enter address</span>
-      </div>
+        <input id="q" type="text" placeholder="Search with Google or enter address" autofocus />
+      </form>
 
       <div class="grid">
-        <div class="tile" title="Chromium">🌐</div>
-        <div class="tile" title="Chat">💬</div>
-        <div class="tile" title="Assistant">✳️</div>
-        <div class="tile" title="Browser">🦊</div>
-        <div class="tile" title="GitHub">🐙</div>
-        <div class="tile" title="YouTube">▶️</div>
+        <a class="tile" title="Chromium" href="https://www.chromium.org">🌐</a>
+        <a class="tile" title="ChatGPT" href="https://chatgpt.com">💬</a>
+        <a class="tile" title="Perplexity" href="https://www.perplexity.ai">✳️</a>
+        <a class="tile" title="Firefox" href="https://www.mozilla.org">🦊</a>
+        <a class="tile" title="GitHub" href="https://github.com">🐙</a>
+        <a class="tile" title="YouTube" href="https://www.youtube.com">▶️</a>
       </div>
 
       <div class="section">◆ Personal</div>
 
       <div class="bookmarks">
-        <div class="bm"><span class="chip" style="background:#10a37f">✦</span> ChatGPT</div>
-        <div class="bm"><span class="chip" style="background:#ff0000">▶</span> YouTube</div>
-        <div class="bm"><span class="plus">+</span> New Tab</div>
+        <a class="bm" href="https://chatgpt.com"><span class="chip" style="background:#10a37f">✦</span> ChatGPT</a>
+        <a class="bm" href="https://www.youtube.com"><span class="chip" style="background:#ff0000">▶</span> YouTube</a>
+        <a class="bm" href="index.html"><span class="plus">+</span> New Tab</a>
       </div>
 
-      <div class="grow"></div>
+      <span class="spacer"></span>
 
       <div class="bottombar">
         <span class="icon" title="Settings">
@@ -257,5 +205,24 @@
 
     <section class="content"></section>
   </main>
+
+  <script>
+    const form = document.getElementById('search');
+    const input = document.getElementById('q');
+    form.addEventListener('submit', (event) => {
+      event.preventDefault();
+      const query = input.value.trim();
+      if (!query) return;
+      let url;
+      if (/^https?:\/\//i.test(query)) {
+        url = query;
+      } else if (!query.includes(' ') && /^[\w-]+(\.[\w-]+)+(\/.*)?$/.test(query)) {
+        url = 'https://' + query;
+      } else {
+        url = 'https://www.google.com/search?q=' + encodeURIComponent(query);
+      }
+      window.location.href = url;
+    });
+  </script>
 </body>
 </html>
