@@ -432,7 +432,9 @@ pub trait Fetcher: Send + Sync {
       `Document::compute_styles`).
 - [x] `sora-layout`: styled DOM → `taffy` 0.16 box tree (block + flex, size,
       margin, padding, `display:none`), with `LayoutTree::rect_of`.
-- [ ] Text layout via `parley` 0.14 (measure text nodes).
+- [x] Text measurement via `parley` 0.14: text nodes become measured leaves
+      (font-size inherited, wrapped at the available width) so they drive layout.
+- [ ] Text rendering (glyph atlas / vello glyphs).
 - [x] `sora-paint`: display-list scene (background `Rect` items) from DOM +
       styles + layout; `build_scene`, `Scene`, `Item`, `Color`.
 - [x] `sora-render`: draw the scene (rectangles) via a minimal wgpu pipeline; the

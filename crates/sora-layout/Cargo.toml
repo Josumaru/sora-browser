@@ -10,6 +10,7 @@ repository.workspace = true
 [dependencies]
 sora-common = { workspace = true }
 sora-dom = { workspace = true }
+parley = { workspace = true }
 taffy = { workspace = true }
 
 [lints]

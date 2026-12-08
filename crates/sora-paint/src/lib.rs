@@ -254,9 +254,7 @@ mod tests {
     #[test]
     fn nested_backgrounds_paint_parent_before_child() {
         let (_doc, _layout, scene) = scene_for(
-            r#"<div style="width: 100px; height: 100px; background-color: blue">\
-                 <div style="width: 50px; height: 50px; background-color: orange"></div>\
-               </div>"#,
+            r#"<div style="width: 100px; height: 100px; background-color: blue"><div style="width: 50px; height: 50px; background-color: orange"></div></div>"#,
         );
         assert_eq!(scene.len(), 2);
         let parent = match &scene.items()[0] {

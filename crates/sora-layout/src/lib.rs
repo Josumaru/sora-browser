@@ -4,6 +4,8 @@
 use std::collections::HashMap;
 use std::rc::Rc;
 
+use parley::style::StyleProperty;
+use parley::{FontContext, LayoutContext};
 use sora_common::error::{Error, Result};
 use sora_dom::{ComputedStyle, Document, Handle, StyledDocument};
 use taffy::{
@@ -33,6 +35,37 @@ pub struct Rect {
     pub height: f32,
 }
 
+/// Shared text shaping state for a single layout pass.
+struct TextEngine {
+    font_cx: FontContext,
+    layout_cx: LayoutContext<[u8; 4]>,
+}
+
+impl TextEngine {
+    fn new() -> Self {
+        Self {
+            font_cx: FontContext::new(),
+            layout_cx: LayoutContext::new(),
+        }
+    }
+
+    /// Measures a text run, wrapping at `max_width`.
+    fn measure(&mut self, text: &str, font_size: f32, max_width: f32) -> (f32, f32) {
+        let mut builder = self
+            .layout_cx
+            .ranged_builder(&mut self.font_cx, text, 1.0, true);
+        builder.push_default(StyleProperty::FontSize(font_size));
+        let mut layout = builder.build(text);
+        let max_advance = if max_width.is_finite() {
+            Some(max_width)
+        } else {
+            None
+        };
+        layout.break_all_lines(max_advance);
+        (layout.width(), layout.height())
+    }
+}
+
 /// The result of laying out a document: a taffy tree plus node geometry.
 pub struct LayoutTree {
     tree: TaffyTree<()>,
@@ -50,15 +83,20 @@ impl LayoutTree {
         let styled = document.compute_styles();
         let mut tree: TaffyTree<()> = TaffyTree::new();
         let mut ids = HashMap::new();
+        let mut text = TextEngine::new();
 
         let root = build(
             &mut tree,
             &styled,
+            &mut text,
             document.root(),
             viewport,
             true,
+            16.0,
+            viewport.width,
             &mut ids,
         )?;
+
         tree.compute_layout(
             root,
             TaffySize {
@@ -122,15 +160,27 @@ fn collect_rects(
     }
 }
 
+#[allow(clippy::too_many_arguments)]
 fn build(
     tree: &mut TaffyTree<()>,
     styled: &StyledDocument,
+    text: &mut TextEngine,
     node: &Handle,
     viewport: Viewport,
     is_root: bool,
+    inherited_font_size: f32,
+    available_width: f32,
     ids: &mut HashMap<usize, NodeId>,
 ) -> Result<NodeId> {
-    let mut style = element_style(styled, node);
+    let computed = styled.style_of(node);
+    let font_size = computed
+        .and_then(|style| style.length("font-size"))
+        .unwrap_or(inherited_font_size);
+    let available = computed
+        .and_then(|style| style.length("width"))
+        .unwrap_or(available_width);
+
+    let mut style = element_style(computed);
     if is_root {
         style.size = TaffySize {
             width: Dimension::length(viewport.width),
@@ -141,7 +191,26 @@ fn build(
     let mut children = Vec::new();
     for child in node.children() {
         if child.is_element() {
-            children.push(build(tree, styled, &child, viewport, false, ids)?);
+            children.push(build(
+                tree, styled, text, &child, viewport, false, font_size, available, ids,
+            )?);
+        } else if let Some(content) = child.text() {
+            if content.trim().is_empty() {
+                continue;
+            }
+            let (width, height) = text.measure(&content, font_size, available);
+            let id = tree
+                .new_leaf(Style {
+                    display: Display::Block,
+                    size: TaffySize {
+                        width: Dimension::length(width),
+                        height: Dimension::length(height),
+                    },
+                    ..Default::default()
+                })
+                .map_err(|err| Error::Layout(err.to_string()))?;
+            ids.insert(Rc::as_ptr(&child) as usize, id);
+            children.push(id);
         }
     }
 
@@ -156,13 +225,13 @@ fn build(
     Ok(id)
 }
 
-fn element_style(styled: &StyledDocument, node: &Handle) -> Style {
+fn element_style(computed: Option<&ComputedStyle>) -> Style {
     let mut style = Style {
         display: Display::Block,
         ..Default::default()
     };
 
-    let Some(computed) = styled.style_of(node) else {
+    let Some(computed) = computed else {
         return style;
     };
 
@@ -265,8 +334,7 @@ mod tests {
     #[test]
     fn blocks_stack_vertically_with_margins() {
         let (doc, tree) = layout(
-            r#"<div id="a" style="width: 100px; height: 50px"></div>\
-               <div id="b" style="width: 50px; height: 20px; margin-top: 10px"></div>"#,
+            r#"<div id="a" style="width: 100px; height: 50px"></div><div id="b" style="width: 50px; height: 20px; margin-top: 10px"></div>"#,
         );
         let a = rect(&doc, &tree, "a");
         let b = rect(&doc, &tree, "b");
@@ -278,10 +346,7 @@ mod tests {
     #[test]
     fn flex_row_places_children_side_by_side() {
         let (doc, tree) = layout(
-            r#"<div id="row" style="display: flex; width: 300px; height: 100px">\
-                 <div id="c1" style="width: 100px; height: 100px"></div>\
-                 <div id="c2" style="width: 50px; height: 100px"></div>\
-               </div>"#,
+            r#"<div id="row" style="display: flex; width: 300px; height: 100px"><div id="c1" style="width: 100px; height: 100px"></div><div id="c2" style="width: 50px; height: 100px"></div></div>"#,
         );
         let row = rect(&doc, &tree, "row");
         let c1 = rect(&doc, &tree, "c1");
@@ -296,5 +361,18 @@ mod tests {
         let (doc, tree) = layout(r#"<div id="gone" style="display: none; width: 10px"></div>"#);
         let gone = rect(&doc, &tree, "gone");
         assert_eq!((gone.width, gone.height), (0.0, 0.0));
+    }
+
+    #[test]
+    fn text_contributes_height() {
+        let (doc, tree) = layout(
+            r#"<p id="p" style="width: 120px; font-size: 16px">hello world this is a reasonably long sentence that should wrap onto several lines</p>"#,
+        );
+        let paragraph = rect(&doc, &tree, "p");
+        assert!(
+            paragraph.height > 0.0,
+            "paragraph height should be driven by its text, was {}",
+            paragraph.height
+        );
     }
 }
