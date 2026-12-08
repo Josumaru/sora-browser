@@ -17,6 +17,10 @@ pub enum Error {
     #[error("parse error: {0}")]
     Parse(String),
 
+    /// A GPU / surface operation failed.
+    #[error("gpu error: {0}")]
+    Gpu(String),
+
     /// An operation is not yet implemented.
     #[error("not implemented: {0}")]
     Unimplemented(&'static str),
