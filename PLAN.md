@@ -419,10 +419,11 @@ pub trait Fetcher: Send + Sync {
 - [ ] In-memory cookie jar + cache.
 - **Exit:** `sora fetch https://example.com` → `HTTP 200 (577 bytes)`, 2026-12-08.
 
-### Phase 2 — HTML + DOM + CSS (weeks 3–5)
-- [ ] `sora-dom`: `html5ever` 0.40 → DOM tree.
-- [ ] Wire `stylo` 0.25 for cascade/computed styles (use its `selectors`/`cssparser`).
-- **Exit:** load a page, dump the fully styled DOM.
+### Phase 2 — HTML + DOM + CSS (weeks 3–5) — IN PROGRESS
+- [x] `sora-dom`: `html5ever` 0.40 → an owned DOM tree (own `TreeSink`, no
+      rcdom dependency), with `parse`, node accessors, `text_content` and `dump`.
+- [ ] CSS: cascade + computed styles (`stylo` 0.25 / `cssparser` / `selectors`).
+- **Exit:** load a page, dump the fully styled DOM (HTML half done, CSS pending).
 
 ### Phase 3 — Layout + paint (weeks 5–8) ← accelerated by taffy + vello
 - [ ] `sora-layout`: map styled DOM → `taffy` 0.16 box tree; `parley` 0.14 for text.

@@ -26,6 +26,9 @@ url = "2.5"
 # Networking (Phase 1)
 reqwest = { version = "0.13", features = ["blocking"] }
 
+# Web plumbing (Phase 2+)
+html5ever = "0.40"
+
 # Rendering (Phase 0)
 pollster = "1"
 winit = "0.30"
@@ -39,7 +42,6 @@ sora-render = { path = "crates/sora-render", version = "0.1.0" }
 
 # --- Planned pins (uncomment and move up when the phase wires them in) ------
 # Web plumbing
-# html5ever = "0.40"
 # cssparser = "0.38"
 # selectors = "0.43"
 # stylo = "0.25"
