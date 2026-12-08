@@ -49,10 +49,17 @@ Layered delivery; each level ships on its own. Never block an earlier level.
 
 ## Engine strategy — pick one, keep it swappable
 
-Three viable routes in 2026. We define an `Engine` trait and start with **(A)**,
-keeping (B)/(C) as drop-in accelerators if schedule demands it.
+Three viable routes in 2026. We define an `Engine` trait and keep it swappable.
 
-- **(A) Compose a modular engine ourselves** (chosen for v1 — this is "building a
+> **Direction update (ADR 0006):** for speed and the Arc-style look, content now
+> targets **Servo (B)**, and the browser chrome is a **new-tab WebUI**
+> (`assets/newtab/index.html`) rendered by Servo — so one engine draws the whole
+> window and no native GPU chrome is needed. The own engine (A) below is retained
+> behind the trait as the experimental path. The Servo embedder is a separate,
+> workspace-excluded `servo-app` package because its first build is very heavy
+> (SpiderMonkey/C++ + GL).
+
+- **(A) Compose a modular engine ourselves** (experimental path — this is "building a
   browser"). Glue best-in-class crates behind our own DOM/session layer.
 - **(B) Reuse Servo** — `servo` crate `0.8.0` is now published and embeddable.
   Swap it in behind `Engine` if we need real-site fidelity fast.
