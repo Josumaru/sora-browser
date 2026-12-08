@@ -1,6 +1,6 @@
 //! Developer automation: `cargo xtask <task>`.
 //!
-//! Tasks: `fmt`, `lint`, `test`, `ci` (default).
+//! Tasks: `fmt`, `lint`, `test`, `ci` (default), `install-hooks`.
 
 use std::process::{Command, ExitCode};
 
@@ -11,9 +11,10 @@ fn main() -> ExitCode {
         "lint" => lint(),
         "test" => run("cargo", &["test", "--workspace"]),
         "ci" => ci(),
+        "install-hooks" => install_hooks(),
         other => {
             eprintln!("unknown task: {other}");
-            eprintln!("available: fmt | lint | test | ci");
+            eprintln!("available: fmt | lint | test | ci | install-hooks");
             false
         }
     };
@@ -41,6 +42,32 @@ fn lint() -> bool {
             "warnings",
         ],
     )
+}
+
+/// Points git at the committed `.githooks` directory and marks hooks executable.
+fn install_hooks() -> bool {
+    if !run("git", &["config", "core.hooksPath", ".githooks"]) {
+        return false;
+    }
+
+    #[cfg(unix)]
+    {
+        if let Err(err) = make_executable(".githooks/pre-commit") {
+            eprintln!("failed to chmod .githooks/pre-commit: {err}");
+            return false;
+        }
+    }
+
+    println!("xtask: git hooks installed (core.hooksPath = .githooks)");
+    true
+}
+
+#[cfg(unix)]
+fn make_executable(path: &str) -> std::io::Result<()> {
+    use std::os::unix::fs::PermissionsExt;
+    let mut permissions = std::fs::metadata(path)?.permissions();
+    permissions.set_mode(0o755);
+    std::fs::set_permissions(path, permissions)
 }
 
 fn run(program: &str, args: &[&str]) -> bool {

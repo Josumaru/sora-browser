@@ -1,0 +1,15 @@
+#!/bin/sh
+# Pre-commit gate: formatting, lints and tests must pass before a commit lands.
+# Installed via `cargo xtask install-hooks` (sets core.hooksPath to .githooks).
+set -e
+
+echo "pre-commit: cargo fmt --all --check"
+cargo fmt --all --check
+
+echo "pre-commit: cargo clippy --workspace --all-targets -- -D warnings"
+cargo clippy --workspace --all-targets -- -D warnings
+
+echo "pre-commit: cargo test --workspace"
+cargo test --workspace
+
+echo "pre-commit: OK"

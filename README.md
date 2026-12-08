@@ -23,11 +23,16 @@ Cargo workspace: one crate per bounded context under `crates/`.
 ## Development
 
 ```sh
-cargo xtask fmt      # format
-cargo xtask lint     # clippy -D warnings
-cargo xtask test     # nextest (falls back to cargo test)
-cargo xtask ci       # fmt + lint + test
+cargo xtask install-hooks   # enable the pre-commit gate (fmt + clippy + test)
+cargo xtask fmt             # format
+cargo xtask lint            # clippy -D warnings
+cargo xtask test            # cargo test --workspace
+cargo xtask ci              # fmt + lint + test
 cargo run -p sora-app
 ```
+
+A committed `pre-commit` hook (`.githooks/pre-commit`) blocks commits that fail
+`fmt`, `clippy -D warnings`, or tests. Enable it once per clone with
+`cargo xtask install-hooks`.
 
 Toolchain: **nightly** (pinned in `rust-toolchain.toml`).
