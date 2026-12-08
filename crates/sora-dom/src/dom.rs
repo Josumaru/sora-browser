@@ -10,6 +10,8 @@ use html5ever::tendril::StrTendril;
 use html5ever::tree_builder::QuirksMode;
 use html5ever::{Attribute, QualName};
 
+use crate::css::{Stylesheet, compute_style};
+
 /// A reference to a DOM node.
 pub type Handle = Rc<Node>;
 
@@ -212,6 +214,26 @@ impl Document {
         dump_node(&self.root_node, 0, &mut out);
         out
     }
+
+    /// Renders the tree like [`Document::dump`], annotating each element with its
+    /// cascaded style from `<style>` elements embedded in the document.
+    #[must_use]
+    pub fn styled_dump(&self) -> String {
+        let mut css = String::new();
+        collect_style_text(&self.root_node, &mut css);
+        self.styled_dump_with(&css)
+    }
+
+    /// Like [`Document::styled_dump`] but also applies the given `css`, as if it
+    /// were an additional (later) stylesheet.
+    #[must_use]
+    pub fn styled_dump_with(&self, css: &str) -> String {
+        let sheets = [Stylesheet::parse(css)];
+        let mut out = String::new();
+        let mut ancestors = Vec::new();
+        dump_styled(&self.root_node, 0, &mut ancestors, &sheets, &mut out);
+        out
+    }
 }
 
 fn dump_node(node: &Handle, depth: usize, out: &mut String) {
@@ -245,6 +267,73 @@ fn dump_node(node: &Handle, depth: usize, out: &mut String) {
             for child in node.children.borrow().iter() {
                 dump_node(child, depth + 1, out);
             }
+        }
+        NodeData::ProcessingInstruction { target, .. } => {
+            let _ = writeln!(out, "{indent}<?{target}?>");
+        }
+    }
+}
+
+/// Appends the text of every `<style>` element under `node` to `out`.
+fn collect_style_text(node: &Handle, out: &mut String) {
+    if node.local_name().as_deref() == Some("style") {
+        out.push_str(&node.text_content());
+        return;
+    }
+    for child in node.children.borrow().iter() {
+        collect_style_text(child, out);
+    }
+}
+
+/// Like [`dump_node`] but appends each element's computed style in braces.
+fn dump_styled(
+    node: &Handle,
+    depth: usize,
+    ancestors: &mut Vec<Handle>,
+    sheets: &[Stylesheet],
+    out: &mut String,
+) {
+    let indent = "  ".repeat(depth);
+    match &node.data {
+        NodeData::Document => {
+            for child in node.children.borrow().iter() {
+                dump_styled(child, depth, ancestors, sheets, out);
+            }
+        }
+        NodeData::Text { contents } => {
+            let text = contents.borrow().to_string();
+            let text = text.trim();
+            if !text.is_empty() {
+                let _ = writeln!(out, "{indent}\"{text}\"");
+            }
+        }
+        NodeData::Element { name, attrs, .. } => {
+            let style = compute_style(node, ancestors, sheets);
+            let mut line = format!("{indent}<{}", name.local);
+            for attr in attrs.borrow().iter() {
+                let _ = write!(line, " {}=\"{}\"", attr.name.local, &*attr.value);
+            }
+            line.push('>');
+            if !style.is_empty() {
+                line.push_str(" {");
+                for (property, value) in &style {
+                    let _ = write!(line, " {property}: {value};");
+                }
+                line.push_str(" }");
+            }
+            let _ = writeln!(out, "{line}");
+
+            ancestors.push(node.clone());
+            for child in node.children.borrow().iter() {
+                dump_styled(child, depth + 1, ancestors, sheets, out);
+            }
+            ancestors.pop();
+        }
+        NodeData::Doctype { name, .. } => {
+            let _ = writeln!(out, "{indent}<!DOCTYPE {name}>");
+        }
+        NodeData::Comment { contents } => {
+            let _ = writeln!(out, "{indent}<!--{contents}-->");
         }
         NodeData::ProcessingInstruction { target, .. } => {
             let _ = writeln!(out, "{indent}<?{target}?>");

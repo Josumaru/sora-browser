@@ -1,6 +1,7 @@
 #![doc = include_str!("../README.md")]
 #![forbid(unsafe_code)]
 
+mod css;
 mod dom;
 mod html;
 
@@ -35,6 +36,35 @@ mod tests {
         let dump = doc.dump();
         assert!(dump.contains("<head>"), "dump was:\n{dump}");
         assert!(dump.contains("<title>"), "dump was:\n{dump}");
+    }
+
+    #[test]
+    fn applies_embedded_style_with_specificity() {
+        let doc = parse(
+            r#"<style>div { color: blue; } .note { color: green; } #x { color: red; }</style><div id="x" class="note">hi</div>"#,
+        );
+        let dump = doc.styled_dump();
+        let div = dump
+            .lines()
+            .find(|line| line.contains(r#"id="x""#))
+            .expect("div line present");
+        assert!(div.contains("color: red;"), "div line was: {div}");
+        assert!(!div.contains("color: green;"), "div line was: {div}");
+    }
+
+    #[test]
+    fn descendant_selector_and_inline_override() {
+        let doc = parse(r#"<div><p style="color: purple">x</p></div>"#);
+        let dump = doc.styled_dump_with("div p { font-size: 20px; }");
+        assert!(dump.contains("font-size: 20px;"), "dump was:\n{dump}");
+        assert!(dump.contains("color: purple;"), "dump was:\n{dump}");
+    }
+
+    #[test]
+    fn class_selector_matches_token_list() {
+        let doc = parse(r#"<p class="a b">x</p>"#);
+        let dump = doc.styled_dump_with(".b { font-weight: bold; }");
+        assert!(dump.contains("font-weight: bold;"), "dump was:\n{dump}");
     }
 
     #[test]
